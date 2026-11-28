@@ -70,7 +70,8 @@ The repo is structured as follows:
 ├── src
 │   ├── index.ts (the language, with highlighting, indentation and folding)
 │   ├── complete.ts (the completion sources and snippets)
-│   ├── builtins.ts (keywords, built-ins and module members for completion)
+│   ├── builtins.ts (keywords and built-ins for completion)
+│   ├── vlib-members.ts (module members for completion, generated from vlib)
 │   ├── tokens.ts (the external tokenizers)
 │   ├── syntax.grammar (the Lezer grammar)
 │   └── syntax.grammar.d.ts (the grammar typings)
@@ -79,6 +80,8 @@ The repo is structured as follows:
 │   ├── grammar.test.ts (runs the grammar test cases)
 │   ├── editor.test.ts (highlighting, indentation and folding tests)
 │   └── completion.test.ts (completion tests)
+├── scripts
+│   └── vlib-members.ts (generates src/vlib-members.ts)
 ├── index.html (dev server file)
 ├── rollup.config.js (bundling config)
 ├── tsconfig.json (typescript config)
@@ -100,6 +103,16 @@ Any changes to the grammar will auto-refresh the dev server's rendered contents.
 
 Run `bun run test`. It builds the package and then runs the tests, because the tests use the built parser.
 The `test/cases` directory holds the grammar test cases.
+
+## Updating the module members
+
+`scripts/vlib-members.ts` reads the `pub fn` and `pub const` declarations of `arrays`, `strings`, `math` and `os` in V's source, and writes `src/vlib-members.ts`.
+To pick up a newer V, clone V and run the script on the clone:
+
+```shell
+git clone --depth 1 https://github.com/vlang/v /tmp/v
+bun scripts/vlib-members.ts /tmp/v
+```
 
 ## Publishing
 

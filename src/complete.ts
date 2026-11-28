@@ -9,7 +9,8 @@ import {
 import { syntaxTree } from "@codemirror/language";
 import { Text } from "@codemirror/state";
 import { IterMode, NodeWeakMap, SyntaxNode } from "@lezer/common";
-import { builtinFunctions, builtinTypes, keywords, moduleMembers } from "./builtins";
+import { builtinFunctions, builtinTypes, keywords } from "./builtins";
+import { moduleMembers } from "./vlib-members";
 
 export const snippets: readonly Completion[] = [
   snippetCompletion("fn ${name}(${params}) ${type} {\n\t${}\n}", {
@@ -303,7 +304,7 @@ export const memberCompletionSource: CompletionSource = (context): CompletionRes
   if (members) {
     return {
       from,
-      options: members.map(([label, type]) => ({ label, type })),
+      options: members,
       validFor: /^\w*$/,
     };
   }
