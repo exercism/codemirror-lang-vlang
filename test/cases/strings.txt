@@ -1,0 +1,21 @@
+# Interpolation, escapes and runes
+
+fn f() {
+	a := 'Hello, ${name}!\n'
+	b := "${x:05.2f} and $y.z"
+	c := r'raw \n'
+	d := `a`
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",VarDecl(DefName,":=",String(Interpolation(VariableName,"}"),Escape)),VarDecl(DefName,":=",String(Interpolation(VariableName,FormatSpec,"}"),ShortInterpolation)),VarDecl(DefName,":=",RawString),VarDecl(DefName,":=",Rune),"}")))
+
+# Nested comments
+
+/* outer /* inner */ still a comment */
+fn f() {}
+
+==>
+
+SourceFile(BlockComment,FunctionDecl(fn,DefName,Parameters("(",")"),Block("{","}")))

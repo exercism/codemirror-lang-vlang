@@ -1,0 +1,119 @@
+# Module and imports
+
+module main
+
+import os
+import math { sqrt, pi }
+import encoding.utf8 as u
+
+==>
+
+SourceFile(ModuleDecl(module,ModuleName),ImportDecl(import,ImportPath(ModuleName)),ImportDecl(import,ImportPath(ModuleName),ImportSymbols("{",DefName,",",DefName,"}")),ImportDecl(import,ImportPath(ModuleName,".",ModuleName),as,DefName))
+
+# Function with a result type
+
+pub fn parse(text string) !int {
+	return text.int()
+}
+
+==>
+
+SourceFile(FunctionDecl(pub,fn,DefName,Parameters("(",Parameter(DefName,PrimitiveType),")"),ResultType("!",PrimitiveType),Block("{",ReturnStatement(return,CallExpr(SelectorExpr(VariableName,".",FieldName),Arguments("(",")"))),"}")))
+
+# Method with a mutable receiver
+
+fn (mut c Counter) add(n int) {
+	c.total += n
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,Receiver("(",mut,DefName,TypeName,")"),MethodName,Parameters("(",Parameter(DefName,PrimitiveType),")"),Block("{",Assignment(SelectorExpr(VariableName,".",FieldName),AssignOp,VariableName),"}")))
+
+# Static method and generics
+
+fn Stack.new[T]() Stack[T] {
+	return Stack[T]{}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,TypeName,".",MethodName,TypeParams("[",TypeDefName,"]"),Parameters("(",")"),GenericType(TypeName,TypeArgs("[",TypeName,"]")),Block("{",ReturnStatement(return,StructInit(GenericType(TypeName,TypeArgs("[",TypeName,"]")),StructInitBody("{","}"))),"}")))
+
+# Operator overload
+
+fn (a Vec) + (b Vec) Vec {
+	return Vec{a.x + b.x}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,Receiver("(",DefName,TypeName,")"),OperatorName(ArithOp),Parameters("(",Parameter(DefName,TypeName),")"),TypeName,Block("{",ReturnStatement(return,StructInit(TypeName,StructInitBody("{",BinaryExpr(SelectorExpr(VariableName,".",FieldName),ArithOp,SelectorExpr(VariableName,".",FieldName)),"}"))),"}")))
+
+# Struct with field sections and attributes
+
+@[heap]
+pub struct Point {
+	id int
+pub mut:
+	x int = 1
+	y int @[required]
+}
+
+==>
+
+SourceFile(Attribute("@[",AttributeName,"]"),StructDecl(pub,struct,TypeDefName,StructBody("{",FieldDecl(FieldName,PrimitiveType),FieldAccess(pub,mut,":"),FieldDecl(FieldName,PrimitiveType,"=",Number),FieldDecl(FieldName,PrimitiveType,Attribute("@[",AttributeName,"]")),"}")))
+
+# Enum with a backing type
+
+enum Color as u8 {
+	red
+	green = 2
+}
+
+==>
+
+SourceFile(EnumDecl(enum,TypeDefName,as,PrimitiveType,EnumBody("{",EnumMember(DefName),EnumMember(DefName,"=",Number),"}")))
+
+# Interface
+
+interface Shape {
+	area() f64
+mut:
+	name string
+}
+
+==>
+
+SourceFile(InterfaceDecl(interface,TypeDefName,InterfaceBody("{",MethodSpec(MethodName,Parameters("(",")"),PrimitiveType),FieldAccess(mut,":"),FieldDecl(FieldName,PrimitiveType),"}")))
+
+# Sum type over several lines
+
+type Tree = Empty
+	| Node
+
+==>
+
+SourceFile(TypeDecl(type,TypeDefName,"=",TypeName,BitOp("|"),TypeName))
+
+# Constant group
+
+const (
+	max = 10
+	names = ['a', 'b']
+)
+
+==>
+
+SourceFile(ConstDecl(const,"(",ConstSpec(DefName,"=",Number),ConstSpec(DefName,"=",ArrayLiteral("[",String,",",String,"]")),")"))
+
+# Old-style attribute
+
+[inline]
+fn f(a, b int, rest ...int) (int, int) {
+	return a, b
+}
+
+==>
+
+SourceFile(Attribute("[",AttributeName,"]"),FunctionDecl(fn,DefName,Parameters("(",Parameter(DefName,",",DefName,PrimitiveType),",",Parameter(DefName,"...",PrimitiveType),")"),MultiReturn("(",PrimitiveType,",",PrimitiveType,")"),Block("{",ReturnStatement(return,VariableName,",",VariableName),"}")))

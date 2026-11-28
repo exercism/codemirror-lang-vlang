@@ -231,7 +231,7 @@ loopVar { kw<"mut">? DefName ~ids }
 
 ForCClause { simpleStatement? ";" expr? ";" ~forBlock simpleStatement? }
 
-ComptimeFor { @specialize<comptimeIdentifier, "$for"> DefName kw<"in"> expr Block }
+ComptimeFor { @specialize[@name="$for"]<comptimeIdentifier, "$for"> DefName kw<"in"> expr Block }
 
 IfExpr {
   kw<"if"> ifCondition Block (!else kw<"else"> (IfExpr | Block))?
@@ -244,8 +244,8 @@ ifCondition {
 }
 
 ComptimeIf {
-  @specialize<comptimeIdentifier, "$if"> expr "?"? Block
-  (!else @specialize<comptimeIdentifier, "$else"> (ComptimeIf | Block))?
+  @specialize[@name="$if"]<comptimeIdentifier, "$if"> expr "?"? Block
+  (!else @specialize[@name="$else"]<comptimeIdentifier, "$else"> (ComptimeIf | Block))?
 }
 
 MatchExpr { kw<"match"> expr MatchBody }

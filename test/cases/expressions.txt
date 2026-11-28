@@ -1,0 +1,105 @@
+# Match with enum values, ranges and else
+
+fn f(c Color) int {
+	return match c {
+		.red, .green { 1 }
+		.blue { 2 }
+	}
+}
+
+fn g(n int) string {
+	return match n {
+		1...5 { 'low' }
+		else { 'high' }
+	}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",Parameter(DefName,TypeName),")"),PrimitiveType,Block("{",ReturnStatement(return,MatchExpr(match,VariableName,MatchBody("{",MatchArm(EnumValue("."),",",EnumValue("."),Block("{",ExprStatement(Number),"}")),MatchArm(EnumValue("."),Block("{",ExprStatement(Number),"}")),"}"))),"}")),FunctionDecl(fn,DefName,Parameters("(",Parameter(DefName,PrimitiveType),")"),PrimitiveType,Block("{",ReturnStatement(return,MatchExpr(match,VariableName,MatchBody("{",MatchArm(RangePattern(Number,"...",Number),Block("{",ExprStatement(String),"}")),MatchArm(else,Block("{",ExprStatement(String),"}")),"}"))),"}")))
+
+# Match on a sum type
+
+fn f(t Tree) int {
+	return match t {
+		Empty { 0 }
+		Node { 1 }
+	}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",Parameter(DefName,TypeName),")"),PrimitiveType,Block("{",ReturnStatement(return,MatchExpr(match,VariableName,MatchBody("{",MatchArm(TypeName,Block("{",ExprStatement(Number),"}")),MatchArm(TypeName,Block("{",ExprStatement(Number),"}")),"}"))),"}")))
+
+# Or blocks and propagation
+
+fn f() !int {
+	a := g() or { return 0 }
+	b := g()!
+	c := h()?
+	return a + b + c
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),ResultType("!",PrimitiveType),Block("{",VarDecl(DefName,":=",OrExpr(CallExpr(VariableName,Arguments("(",")")),or,Block("{",ReturnStatement(return,Number),"}"))),VarDecl(DefName,":=",PropagateExpr(CallExpr(VariableName,Arguments("(",")")),"!")),VarDecl(DefName,":=",PropagateExpr(CallExpr(VariableName,Arguments("(",")")),"?")),ReturnStatement(return,BinaryExpr(BinaryExpr(VariableName,ArithOp,VariableName),ArithOp,VariableName)),"}")))
+
+# Struct, array and map literals
+
+fn f() {
+	p := Point{
+		x: 1
+		y: 2
+	}
+	q := &Point{1, 2}
+	xs := []int{len: 3, init: 0}
+	ys := [1, 2, 3]
+	m := {
+		'a': 1
+		'b': 2
+	}
+	e := map[string]int{}
+	t := time.Time{}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",VarDecl(DefName,":=",StructInit(TypeName,StructInitBody("{",FieldInit(FieldName,":",Number),FieldInit(FieldName,":",Number),"}"))),VarDecl(DefName,":=",UnaryExpr(RefOp,StructInit(TypeName,StructInitBody("{",Number,",",Number,"}")))),VarDecl(DefName,":=",ArrayInit(ArrayType("[","]",PrimitiveType),StructInitBody("{",FieldInit(FieldName,":",Number),",",FieldInit(FieldName,":",Number),"}"))),VarDecl(DefName,":=",ArrayLiteral("[",Number,",",Number,",",Number,"]")),VarDecl(DefName,":=",MapLiteral("{",String,":",Number,String,":",Number,"}")),VarDecl(DefName,":=",MapInit(MapType(map,"[",PrimitiveType,"]",PrimitiveType),StructInitBody("{","}"))),VarDecl(DefName,":=",StructInit(QualifiedStruct(VariableName,".",TypeName),StructInitBody("{","}"))),"}")))
+
+# Lambdas and method chains
+
+fn f() {
+	ys := xs.filter(it > 1).map(|x| x * 2)
+	add := fn (a int, b int) int {
+		return a + b
+	}
+	zs := xs
+		.filter(it > 0)
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",VarDecl(DefName,":=",CallExpr(SelectorExpr(CallExpr(SelectorExpr(VariableName,".",FieldName),Arguments("(",BinaryExpr(VariableName,CompareOp,Number),")")),".",FieldName(map)),Arguments("(",ShortLambda("|",DefName,"|",BinaryExpr(VariableName,ArithOp,Number)),")"))),VarDecl(DefName,":=",FunctionLiteral(fn,Parameters("(",Parameter(DefName,PrimitiveType),",",Parameter(DefName,PrimitiveType),")"),PrimitiveType,Block("{",ReturnStatement(return,BinaryExpr(VariableName,ArithOp,VariableName)),"}"))),VarDecl(DefName,":=",CallExpr(SelectorExpr(VariableName,".",FieldName),Arguments("(",BinaryExpr(VariableName,CompareOp,Number),")"))),"}")))
+
+# Operators
+
+fn f() bool {
+	return a in xs && b !in ys || !c && d is Point && e as int > 0
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),PrimitiveType,Block("{",ReturnStatement(return,BinaryExpr(BinaryExpr(BinaryExpr(VariableName,in,VariableName),LogicOp,BinaryExpr(VariableName,NotIn,VariableName)),LogicOp,BinaryExpr(BinaryExpr(UnaryExpr(LogicOp("!"),VariableName),LogicOp,IsExpr(VariableName,is,TypeName)),LogicOp,BinaryExpr(AsExpr(VariableName,as,PrimitiveType),CompareOp,Number)))),"}")))
+
+# Generic call and index
+
+fn f() {
+	s := arrays.sum[int](xs) or { 0 }
+	last := xs[xs.len - 1]
+	part := xs[1..]
+	tail := s#[-2..]
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",VarDecl(DefName,":=",OrExpr(CallExpr(SelectorExpr(VariableName,".",FieldName),TypeArgs("[",PrimitiveType,"]"),Arguments("(",VariableName,")")),or,Block("{",ExprStatement(Number),"}"))),VarDecl(DefName,":=",IndexExpr(VariableName,"[",BinaryExpr(SelectorExpr(VariableName,".",FieldName),ArithOp,Number),"]")),VarDecl(DefName,":=",IndexExpr(VariableName,"[",RangeExpr(Number,".."),"]")),VarDecl(DefName,":=",IndexExpr(VariableName,"#[",RangeExpr(UnaryExpr(ArithOp,Number),".."),"]")),"}")))

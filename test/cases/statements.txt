@@ -1,0 +1,95 @@
+# Variable declarations and assignment
+
+fn main() {
+	x := 1
+	mut a, mut b := 1, 2
+	a, b = b, a
+	a += 3
+	b++
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",VarDecl(DefName,":=",Number),VarDecl(mut,DefName,",",mut,DefName,":=",Number,",",Number),Assignment(VariableName,",",VariableName,"=",VariableName,",",VariableName),Assignment(VariableName,AssignOp,Number),ExprStatement(IncDecExpr(VariableName,IncDecOp)),"}")))
+
+# If, else if and else, with else on its own line
+
+fn f(n int) string {
+	if n < 0 {
+		return 'neg'
+	} else if n == 0 {
+		return 'zero'
+	}
+	else {
+		return 'pos'
+	}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",Parameter(DefName,PrimitiveType),")"),PrimitiveType,Block("{",ExprStatement(IfExpr(if,BinaryExpr(VariableName,CompareOp,Number),Block("{",ReturnStatement(return,String),"}"),else,IfExpr(if,BinaryExpr(VariableName,CompareOp,Number),Block("{",ReturnStatement(return,String),"}"),else,Block("{",ReturnStatement(return,String),"}")))),"}")))
+
+# If guard
+
+fn f() {
+	if v := m['k'] {
+		println(v)
+	}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",ExprStatement(IfExpr(if,IfGuard(DefName,":=",IndexExpr(VariableName,"[",String,"]")),Block("{",ExprStatement(CallExpr(VariableName,Arguments("(",VariableName,")"))),"}"))),"}")))
+
+# For loops
+
+fn f() {
+	for i in 0 .. 10 {
+	}
+	for i, x in xs {
+	}
+	for mut x in xs {
+	}
+	for i := 0; i < 10; i++ {
+	}
+	for n > 0 {
+		n--
+	}
+	for {
+		break
+	}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",ForStatement(for,ForInClause(DefName,in,Number,"..",Number),Block("{","}")),ForStatement(for,ForInClause(DefName,",",DefName,in,VariableName),Block("{","}")),ForStatement(for,ForInClause(mut,DefName,in,VariableName),Block("{","}")),ForStatement(for,ForCClause(VarDecl(DefName,":=",Number),";",BinaryExpr(VariableName,CompareOp,Number),";",ExprStatement(IncDecExpr(VariableName,IncDecOp))),Block("{","}")),ForStatement(for,BinaryExpr(VariableName,CompareOp,Number),Block("{",ExprStatement(IncDecExpr(VariableName,IncDecOp)),"}")),ForStatement(for,Block("{",BreakStatement(break),"}")),"}")))
+
+# Labelled loop
+
+fn f() {
+	outer: for x in xs {
+		continue outer
+	}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",LabeledStatement(LabelName,":",ForStatement(for,ForInClause(DefName,in,VariableName),Block("{",ContinueStatement(continue,LabelName),"}"))),"}")))
+
+# Defer, assert and compile-time if
+
+fn f() {
+	defer {
+		println('done')
+	}
+	assert x == 1, 'x must be 1'
+	$if debug {
+		println('debug')
+	} $else {
+		println('release')
+	}
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",DeferStatement(defer,Block("{",ExprStatement(CallExpr(VariableName,Arguments("(",String,")"))),"}")),AssertStatement(assert,BinaryExpr(VariableName,CompareOp,Number),",",String),ExprStatement(ComptimeIf("$if",VariableName,Block("{",ExprStatement(CallExpr(VariableName,Arguments("(",String,")"))),"}"),"$else",Block("{",ExprStatement(CallExpr(VariableName,Arguments("(",String,")"))),"}"))),"}")))

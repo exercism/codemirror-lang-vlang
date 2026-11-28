@@ -11,22 +11,27 @@
             import { EditorView, basicSetup } from "codemirror";
             import { vlang } from "./src/index.ts";
 
-            const doc = `
-      # Booleans
+            const doc = `module main
 
-      true
-      false
+import math
 
-      # Integers
+struct Point {
+mut:
+	x f64
+	y f64
+}
 
-      5
-      1000
+fn (p Point) norm() f64 {
+	return math.sqrt(p.x * p.x + p.y * p.y)
+}
 
-      # Floating-point numbers
-
-      3.2
-      1.134123
-      `
+fn main() {
+	points := [Point{x: 3, y: 4}, Point{x: 1, y: 1}]
+	for p in points {
+		println('\${p.norm():.2f}')
+	}
+}
+`
 
             new EditorView({
               doc: doc,
