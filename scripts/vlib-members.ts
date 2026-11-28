@@ -1,6 +1,7 @@
 // Writes src/vlib-members.ts, the module members that completion offers after
-// `arrays.`, `strings.`, `math.` and `os.`. It reads the public functions and
-// constants from a checkout of https://github.com/vlang/v.
+// `arrays.`, `strings.`, `math.` and `os.`. It reads the public functions,
+// constants, structs, enums, interfaces and types from a checkout of
+// https://github.com/vlang/v.
 //
 // Run it with the path to that checkout:
 //
@@ -18,7 +19,7 @@ if (!root || !fs.existsSync(path.join(root, "vlib"))) {
   process.exit(1);
 }
 
-type Member = { label: string; type: "function" | "constant"; detail?: string };
+type Member = { label: string; type: "function" | "constant" | "type" | "class" | "enum" | "interface"; detail?: string };
 
 // Test files and the JavaScript and WebAssembly backends aren't part of the
 // module that a V program on the test runner sees.
@@ -55,6 +56,14 @@ function membersOf(module: string): Member[] {
       const single = /^pub const ([a-z_][a-z0-9_]*)\s*=/.exec(line);
       if (single) {
         if (!deprecated && !found.has(single[1])) found.set(single[1], { label: single[1], type: "constant" });
+        continue;
+      }
+
+      const declared = /^pub (struct|union|enum|interface|type) ([A-Z][A-Za-z0-9_]*)\b/.exec(line);
+      if (declared) {
+        const kind = declared[1];
+        const type = kind == "struct" || kind == "union" ? "class" : kind == "type" ? "type" : kind;
+        if (!deprecated && !found.has(declared[2])) found.set(declared[2], { label: declared[2], type: type as Member["type"], detail: kind });
         continue;
       }
 

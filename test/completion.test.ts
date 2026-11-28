@@ -58,7 +58,8 @@ test("module members are offered after the module name", async () => {
   await offers("fn main() {\n\tx := strings.‸\n}", "new_builder", "repeat");
   await offers("fn main() {\n\tx := math.sq‸\n}", "sqrt", "sqrti");
   await offers("fn main() {\n\tx := math.‸\n}", "pi", "abs");
-  await offers("fn main() {\n\tx := os.‸\n}", "read_file", "args");
+  await offers("fn main() {\n\tx := os.‸\n}", "read_file", "args", "File", "Signal");
+  await offers("fn main() {\n\tx := strings.‸\n}", "Builder");
   await withholds("fn main() {\n\tx := math.‸\n}", "println", "fn", "read_file");
 });
 

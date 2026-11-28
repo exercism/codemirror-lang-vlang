@@ -35,7 +35,7 @@ new EditorView({
 `vlang()` returns the language with its three completion sources:
 
 - Keywords, built-in functions and types, and snippets for common constructs (functions, methods, structs, enums, `if`, `for`, `match` and `or` blocks).
-- Functions and constants after `arrays.`, `strings.`, `math.` and `os.`, including through an import alias such as `import strings as s`. After the name of an enum or type declared in the file, it offers the enum's values and the type's static methods.
+- Functions, constants and types after `arrays.`, `strings.`, `math.` and `os.`, including through an import alias such as `import strings as s`. After the name of an enum or type declared in the file, it offers the enum's values and the type's static methods.
 - Names declared in the file: functions, types, constants, imports, parameters, local variables, loop variables, `if` guards and lambda parameters. A name is offered only where it is in scope.
 
 Completion stays quiet inside strings and comments, and works again inside `${...}` interpolations.
@@ -106,7 +106,7 @@ The `test/cases` directory holds the grammar test cases.
 
 ## Updating the module members
 
-`scripts/vlib-members.ts` reads the `pub fn` and `pub const` declarations of `arrays`, `strings`, `math` and `os` in V's source, and writes `src/vlib-members.ts`.
+`scripts/vlib-members.ts` reads the `pub fn`, `pub const`, `pub struct`, `pub enum`, `pub interface` and `pub type` declarations of `arrays`, `strings`, `math` and `os` in V's source, and writes `src/vlib-members.ts`.
 To pick up a newer V, clone V and run the script on the clone:
 
 ```shell
