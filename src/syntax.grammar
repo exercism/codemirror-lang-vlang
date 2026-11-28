@@ -278,6 +278,7 @@ expr[@isGroup=Expression] {
   StructInit |
   ArrayInit |
   MapInit |
+  ChanInit |
   FunctionLiteral |
   ShortLambda |
   IfExpr |
@@ -359,6 +360,8 @@ ArrayInit { arrayInitType ~typeName StructInitBody | ArrayType { "[" "]" ~arr is
 arrayInitType { ArrayType { "[" "]" ~arr type } | FixedArrayType { "[" expr ~arr "]" ~arr type } }
 
 MapInit { MapType { kw<"map"> "[" type "]" type } StructInitBody }
+
+ChanInit { ChanType { kw<"chan"> type } StructInitBody }
 
 FunctionLiteral { kw<"fn"> CaptureList? signature Block }
 

@@ -103,3 +103,19 @@ fn f() {
 ==>
 
 SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",VarDecl(DefName,":=",OrExpr(CallExpr(SelectorExpr(VariableName,".",FieldName),TypeArgs("[",PrimitiveType,"]"),Arguments("(",VariableName,")")),or,Block("{",ExprStatement(Number),"}"))),VarDecl(DefName,":=",IndexExpr(VariableName,"[",BinaryExpr(SelectorExpr(VariableName,".",FieldName),ArithOp,Number),"]")),VarDecl(DefName,":=",IndexExpr(VariableName,"[",RangeExpr(Number,".."),"]")),VarDecl(DefName,":=",IndexExpr(VariableName,"#[",RangeExpr(UnaryExpr(ArithOp,Number),".."),"]")),"}")))
+
+# Channels, threads and locks
+
+fn f() {
+	ch := chan int{cap: 10}
+	t := spawn worker(ch)
+	t.wait()
+	lock counter {
+		counter.n++
+	}
+	ch <- 1
+}
+
+==>
+
+SourceFile(FunctionDecl(fn,DefName,Parameters("(",")"),Block("{",VarDecl(DefName,":=",ChanInit(ChanType(chan,PrimitiveType),StructInitBody("{",FieldInit(FieldName,":",Number),"}"))),VarDecl(DefName,":=",SpawnExpr(spawn,CallExpr(VariableName,Arguments("(",VariableName,")")))),ExprStatement(CallExpr(SelectorExpr(VariableName,".",FieldName),Arguments("(",")"))),ExprStatement(LockExpr(lock,VariableName,Block("{",ExprStatement(IncDecExpr(SelectorExpr(VariableName,".",FieldName),IncDecOp)),"}"))),ExprStatement(BinaryExpr(VariableName,"<-",Number)),"}")))
