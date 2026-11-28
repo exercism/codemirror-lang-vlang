@@ -1,30 +1,485 @@
-@top Program { expression* }
+// A Lezer grammar for V (https://vlang.io). It started from the shape of
+// @lezer/go, because V's syntax is close to Go's.
+//
+// V ends statements at line ends. The external tokenizer in `tokens.ts` turns
+// a line end into a `semi` token after a token that can end a statement, as
+// Go's grammar does.
+//
+// V needs struct names to start with a capital letter, and everything else
+// (variables, functions, modules, enum values) to start with a small one. The
+// grammar uses that to tell `Point{x: 1}` (a struct) from `if x {` (a block).
 
-@skip { LineComment | whitespace }
-
-expression {
-  literal
+@precedence {
+  dot
+  call
+  index
+  postfix
+  as
+  prefix
+  mult @left
+  add @left
+  compare @left
+  and @left
+  or @left
+  arrow @left
+  lambda
+  else @right
 }
 
-literal {
-  BooleanLiteral |
-  IntegerLiteral |  
-  FloatingPointLiteral
+@top SourceFile { (topLevel semi | ";")* }
+
+@skip { space | LineComment | BlockComment }
+
+topLevel {
+  ModuleDecl |
+  ImportDecl |
+  ConstDecl |
+  GlobalDecl |
+  FunctionDecl |
+  StructDecl |
+  EnumDecl |
+  InterfaceDecl |
+  TypeDecl |
+  Attribute |
+  ComptimeIf |
+  Directive
 }
+
+// Names
+
+VariableName { identifier ~identifier }
+
+DefName { identifier ~identifier }
+
+TypeDefName { typeIdentifier }
+
+TypeName { typeIdentifier }
+
+FieldName { identifier | atIdentifier | primitiveWord | kw<"map"> | kw<"lock"> | kw<"rlock"> | kw<"type"> }
+
+LabelName { identifier ~identifier }
+
+fieldDeclName[@name=FieldName] { identifier }
+
+ModuleName { identifier }
+
+// Declarations
+
+ModuleDecl { kw<"module"> ModuleName }
+
+ImportDecl {
+  kw<"import"> ImportPath (kw<"as"> DefName)? ImportSymbols?
+}
+
+ImportPath { ModuleName ("." ModuleName)* }
+
+ImportSymbols { "{" commaSep<DefName | TypeDefName> "}" }
+
+ConstDecl { pub? kw<"const"> (ConstSpec | "(" (ConstSpec semi | ";")* ")") }
+
+ConstSpec { DefName "=" expr }
+
+GlobalDecl { kw<"__global"> (GlobalSpec | "(" (GlobalSpec semi | ";")* ")") }
+
+GlobalSpec { DefName (type ("=" expr)? | "=" expr) }
+
+FunctionDecl {
+  pub? kw<"fn">
+  (Receiver (MethodName | OperatorName) | TypeName "." MethodName | DefName)
+  TypeParams? signature Block?
+}
+
+MethodName { identifier | atIdentifier | primitiveWord | kw<"map"> | kw<"lock"> | kw<"rlock"> }
+
+OperatorName { ArithOp<"+" | "-" | "*" | "/" | "%"> | CompareOp | BitOp<"|" | "^" | "&"> }
+
+Receiver { "(" kw<"mut">? kw<"shared">? DefName type ")" }
+
+TypeParams { "[" commaSep1<TypeDefName> "]" }
+
+signature { Parameters returnType? }
+
+returnType { type | MultiReturn | OptionType { "?" MultiReturn? } | ResultType { "!" MultiReturn? } }
+
+MultiReturn { "(" commaSep1<type> ")" }
+
+Parameters { "(" commaSep<Parameter> ")" }
+
+Parameter {
+  (paramModifier* DefName ("," paramModifier* DefName)*)? "..."? type
+}
+
+paramModifier { kw<"mut"> | kw<"shared"> }
+
+StructDecl { pub? (kw<"struct"> | kw<"union">) TypeDefName TypeParams? (kw<"implements"> commaSep1<type>)? StructBody }
+
+StructBody { "{" (structMember semi | FieldAccess | ";")* "}" }
+
+FieldAccess { (pub kw<"mut">? | kw<"mut"> | kw<"__global">) ":" }
+
+structMember {
+  FieldDecl { fieldDeclName type ("=" expr)? FieldAttribute? } |
+  EmbeddedStruct { type }
+}
+
+EnumDecl { pub? kw<"enum"> TypeDefName (kw<"as"> type)? EnumBody }
+
+EnumBody { "{" (EnumMember semi | ";")* "}" }
+
+EnumMember { DefName ("=" expr)? FieldAttribute? }
+
+InterfaceDecl { pub? kw<"interface"> TypeDefName TypeParams? InterfaceBody }
+
+InterfaceBody { "{" (interfaceMember semi | FieldAccess | ";")* "}" }
+
+interfaceMember {
+  MethodSpec { MethodName signature } |
+  FieldDecl { fieldDeclName type } |
+  EmbeddedInterface { type }
+}
+
+TypeDecl { pub? kw<"type"> TypeDefName TypeParams? "=" type (BitOp<"|"> type)* }
+
+Attribute { ("[" | "@[") commaSep1<attributeItem> "]" }
+
+FieldAttribute[@name=Attribute] { "@[" commaSep1<attributeItem> "]" }
+
+attributeItem { AttributeName (":" (String | RawString | Number | identifier))? | kw<"if"> expr "?"? | String | ";" }
+
+AttributeName { identifier | kw<"unsafe"> | kw<"type"> }
+
+pub { kw<"pub"> }
+
+// Types
+
+type {
+  TypeName ~typeName |
+  PrimitiveType ~typeName |
+  QualifiedType ~typeName |
+  GenericType { (TypeName | QualifiedType) ~typeName TypeArgs } |
+  ArrayType { "[" "]" type } |
+  FixedArrayType { "[" (Number | VariableName) "]" type } |
+  MapType { kw<"map"> "[" type "]" type } |
+  PointerType { "&" type } |
+  OptionType { "?" type } |
+  ResultType { "!" type } |
+  FunctionType { kw<"fn"> Parameters type? } |
+  ChanType { kw<"chan"> type } |
+  ThreadType { @extend[@name=thread]<identifier, "thread"> type? } |
+  ComptimeType { comptimeIdentifier } |
+  AnonymousStruct { kw<"struct"> StructBody }
+}
+
+TypeArgs { "[" commaSep1<type> "]" }
+
+QualifiedType { ModuleName "." TypeName }
+
+isType {
+  TypeName ~typeName |
+  PrimitiveType ~typeName |
+  QualifiedType ~typeName |
+  GenericType { (TypeName | QualifiedType) ~typeName TypeArgs } |
+  ArrayType { "[" "]" isType } |
+  MapType { kw<"map"> "[" type "]" isType } |
+  PointerType { "&" (TypeName | QualifiedType | GenericType { (TypeName | QualifiedType) ~typeName TypeArgs }) ~typeName } |
+  ComptimeType { comptimeIdentifier }
+}
+
+// Statements
+
+Block { "{" (statement semi | ";")* "}" ~emptyBlock }
+
+statement[@isGroup=Statement] {
+  simpleStatement |
+  ReturnStatement { kw<"return"> exprList? } |
+  BreakStatement { kw<"break"> LabelName? } |
+  ContinueStatement { kw<"continue"> LabelName? } |
+  GotoStatement { kw<"goto"> LabelName } |
+  DeferStatement { kw<"defer"> Block } |
+  AssertStatement { kw<"assert"> expr ("," expr)? } |
+  ForStatement |
+  ComptimeFor |
+  LabeledStatement { LabelName ":" ForStatement } |
+  Block |
+  ConstDecl |
+  TypeDecl |
+  StructDecl |
+  EnumDecl
+}
+
+simpleStatement {
+  ExprStatement { exprList } |
+  Assignment { exprList (AssignOp | "=") exprList } |
+  VarDecl { declList ":=" exprList }
+}
+
+declList { declName ~ids ("," declName ~ids)* }
+
+declName { (kw<"mut"> | kw<"static">)? DefName }
+
+exprList { expr ~ids ("," expr ~ids)* }
+
+ForStatement {
+  kw<"for"> (ForInClause | ForCClause | expr)? Block
+}
+
+ForInClause[@dynamicPrecedence=1] {
+  loopVar ("," loopVar)? kw<"in"> expr (".." expr)?
+}
+
+loopVar { kw<"mut">? DefName ~ids }
+
+ForCClause { simpleStatement? ";" expr? ";" ~forBlock simpleStatement? }
+
+ComptimeFor { @specialize<comptimeIdentifier, "$for"> DefName kw<"in"> expr Block }
+
+IfExpr {
+  kw<"if"> ifCondition Block (!else kw<"else"> (IfExpr | Block))?
+}
+
+ifCondition {
+  expr |
+  kw<"mut"> expr |
+  IfGuard { declList ":=" expr }
+}
+
+ComptimeIf {
+  @specialize<comptimeIdentifier, "$if"> expr "?"? Block
+  (!else @specialize<comptimeIdentifier, "$else"> (ComptimeIf | Block))?
+}
+
+MatchExpr { kw<"match"> expr MatchBody }
+
+MatchBody { "{" (MatchArm | semi)* "}" }
+
+MatchArm { (kw<"else"> | pattern ("," pattern)*) Block }
+
+pattern { expr | RangePattern { expr "..." expr } }
+
+// Expressions
+
+expr[@isGroup=Expression] {
+  Number |
+  String |
+  RawString |
+  Rune |
+  @specialize[@name=Boolean]<identifier, "true" | "false"> |
+  @specialize[@name=None]<identifier, "none"> |
+  @specialize[@name=Nil]<identifier, "nil"> |
+  VariableName ~qual |
+  TypeName ~typeName |
+  PrimitiveType ~typeName |
+  EnumValue { "." identifier } |
+  AtName { atIdentifier } |
+  ComptimeName { comptimeIdentifier } |
+  ParenthesizedExpr { "(" expr ")" } |
+  ArrayLiteral |
+  MapLiteral |
+  StructInit |
+  ArrayInit |
+  MapInit |
+  FunctionLiteral |
+  ShortLambda |
+  IfExpr |
+  MatchExpr |
+  ComptimeIf |
+  UnsafeExpr { kw<"unsafe"> Block } |
+  LockExpr { (kw<"lock"> | kw<"rlock">) expr ("," expr)* Block } |
+  SpawnExpr { (kw<"go"> | kw<"spawn">) expr } |
+  SelectorExpr |
+  IndexExpr |
+  CallExpr |
+  OrExpr { expr !postfix kw<"or"> Block } |
+  PropagateExpr { expr !postfix ("?" | "!") } |
+  IncDecExpr { expr !postfix IncDecOp } |
+  AsExpr { expr !as kw<"as"> isType } |
+  OptionCast { "?" isType (Arguments | StructInitBody) } |
+  UnaryExpr {
+    (ArithOp<"-" | "+"> | LogicOp<"!"> | BitOp<"~"> | RefOp<"&" | "*"> | "<-") !prefix expr
+  } |
+  BinaryExpr {
+    expr !mult (ArithOp<"*" | "/" | "%"> | BitOp<"<<" | ">>" | ">>>" | "&">) expr |
+    expr !add (ArithOp<"+" | "-"> | BitOp<"|" | "^">) expr |
+    expr !compare (CompareOp | kw<"in"> | NotIn) expr |
+    expr !and LogicOp<"&&"> expr |
+    expr !or LogicOp<"||"> expr |
+    expr !arrow "<-" expr
+  } |
+  IsExpr { expr !compare (kw<"is"> | NotIs) isType }
+}
+
+SelectorExpr { expr !dot "." (FieldName | TypeName ~typeName) }
+
+IndexExpr { expr !index ~generic ("[" | "#[") indexBody "]" }
+
+indexBody { expr ~generic | RangeExpr { expr? ".." expr? } }
+
+CallExpr { expr !call (~generic CallTypeArgs)? Arguments }
+
+CallTypeArgs[@name=TypeArgs] { "[" commaSep1<typeArg> "]" }
+
+typeArg {
+  TypeName ~typeName |
+  PrimitiveType ~typeName |
+  GenericType { TypeName TypeArgs } |
+  ArrayType { "[" "]" type } |
+  MapType { kw<"map"> "[" type "]" type }
+}
+
+Arguments { "(" listOf<argument> ")" }
+
+argument {
+  (kw<"mut"> | kw<"shared">)? expr |
+  NamedArgument { FieldName ":" expr } |
+  SpreadArgument { "..." expr }
+}
+
+ArrayLiteral { "[" "]" ~arr | "[" expr ~arr (separator+ expr)* separator* "]" ~arr }
+
+MapLiteral { ~forBlock "{" "}" ~emptyBlock | ~forBlock "{" mapEntry (separator+ mapEntry)* separator* "}" }
+
+mapEntry { expr ~label ":" expr }
+
+StructInit {
+  (TypeName | GenericType { TypeName ~typeName TypeArgs }) ~typeName StructInitBody |
+  QualifiedStruct { VariableName ~qual "." TypeName ~typeName TypeArgs } ~typeName StructInitBody |
+  QualifiedStruct { expr !dot "." TypeName } ~typeName StructInitBody
+}
+
+StructInitBody { "{" listOf<initField> "}" }
+
+initField {
+  FieldInit { FieldName ":" expr } |
+  expr |
+  SpreadArgument { "..." expr }
+}
+
+ArrayInit { arrayInitType ~typeName StructInitBody | ArrayType { "[" "]" ~arr isType } ~typeName }
+
+arrayInitType { ArrayType { "[" "]" ~arr type } | FixedArrayType { "[" expr ~arr "]" ~arr type } }
+
+MapInit { MapType { kw<"map"> "[" type "]" type } StructInitBody }
+
+FunctionLiteral { kw<"fn"> CaptureList? signature Block }
+
+CaptureList { "[" commaSep<kw<"mut">? VariableName | TypeName> "]" }
+
+ShortLambda { "|" commaSep<DefName> "|" !lambda expr }
+
+@skip {} {
+  String[isolate] {
+    stringStart1 (stringContent1 | Escape { escape1 } | Interpolation { interpolationStart1 interpolationBody } | ShortInterpolation { shortInterpolation1 })* stringEnd1 |
+    stringStart2 (stringContent2 | Escape { escape2 } | Interpolation { interpolationStart2 interpolationBody } | ShortInterpolation { shortInterpolation2 })* stringEnd2
+  }
+}
+
+interpolationBody { expr FormatSpec? "}" }
+
+@local tokens {
+  stringEnd1[@export] { "'" }
+  escape1 { "\\" _ }
+  interpolationStart1 { "${" }
+  shortInterpolation1 { "$" $[a-zA-Z_] $[a-zA-Z_0-9]* ("." $[a-zA-Z_] $[a-zA-Z_0-9]*)* }
+  @else stringContent1
+}
+
+@local tokens {
+  stringEnd2[@export] { '"' }
+  escape2 { "\\" _ }
+  interpolationStart2 { "${" }
+  shortInterpolation2 { "$" $[a-zA-Z_] $[a-zA-Z_0-9]* ("." $[a-zA-Z_] $[a-zA-Z_0-9]*)* }
+  @else stringContent2
+}
+
+PrimitiveType { primitiveWord }
+
+primitiveWord {
+  @specialize[@export=primitiveWord]<identifier,
+    "int" | "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" |
+    "f32" | "f64" | "bool" | "string" | "rune" | "byte" | "voidptr" | "byteptr" |
+    "charptr" | "usize" | "isize">
+}
+
+// Helpers
+
+kw<term> { @specialize[@name={term}]<identifier, term> }
+
+commaSep<x> { (x ("," x)*)? ","? }
+
+commaSep1<x> { x ("," x)* ","? }
+
+separator { "," | semi }
+
+listOf<x> { separator* (x (separator+ x)* separator*)? }
+
+ArithOp<x> { x }
+LogicOp<x> { x }
+BitOp<x> { x }
+RefOp<x> { x }
+
+semi { ";" | insertedSemi }
+
+@external tokens notOperators from "./tokens" { NotIn, NotIs }
+
+@external tokens semicolon from "./tokens" { insertedSemi }
+
+@external tokens blockComments from "./tokens" { BlockComment }
+
+@context trackTokens from "./tokens"
 
 @tokens {
-  whitespace { @whitespace+ }  
-  digit { @digit }
-
-  IntegerLiteral { digit+ }
-
-  FloatingPointLiteral { digit+ "." digit+ }
-
-  BooleanLiteral { "true" | "false" }
-
-  @precedence { FloatingPointLiteral, IntegerLiteral }
+  space[@export] { $[ \t\n\r]+ }
 
   LineComment { "//" ![\n]* }
+
+  Directive { "#" $[a-z] ![\n]* }
+
+  @precedence { LineComment, "/" }
+
+  digit { $[0-9] }
+  digits { digit ("_"? digit)* }
+  hexDigit { $[0-9a-fA-F] }
+
+  Number {
+    "0" $[xX] hexDigit ("_"? hexDigit)* |
+    "0" $[bB] $[01] ("_"? $[01])* |
+    "0" $[oO] $[0-7] ("_"? $[0-7])* |
+    digits ("." digits)? ($[eE] $[+-]? digits)?
+  }
+
+  Rune { "`" ("\\" _ | ![\\`])* "`" }
+
+  stringStart1 { "'" }
+  stringStart2 { '"' }
+
+  RawString { "r'" ![']* "'" | 'r"' ![\"]* '"' | "c'" ![']* "'" | 'c"' ![\"]* '"' }
+
+  identifierChar { $[a-zA-Z_0-9\u{a1}-\u{10ffff}] }
+
+  identifier[@export] { $[a-z_\u{a1}-\u{10ffff}] identifierChar* }
+
+  typeIdentifier[@export] { $[A-Z] identifierChar* }
+
+  atIdentifier[@export] { "@" $[A-Z_a-z] identifierChar* }
+
+  comptimeIdentifier[@export] { "$" $[a-z_] identifierChar* }
+
+  @precedence { RawString, identifier }
+
+  FormatSpec { ":" $[-+0 #]* digit* ("." digit+)? $[a-zA-Z]? }
+
+  AssignOp { ($[-+*/%&|^] | "<<" | ">>" | ">>>" | "&&" | "||") "=" }
+
+  CompareOp { "==" | "!=" | "<" | "<=" | ">" | ">=" }
+
+  IncDecOp { "++" | "--" }
+
+  ":=" "=" ";" ":" "..." ".." "." "," "|" "<-" "@["
+  "?"[@export=question] "!"[@export=bang]
+  "(" ")"[@export=closeParen]
+  "{" "}"[@export=closeBrace]
+  "[" "]"[@export=closeBracket]
+  "#["
 }
 
 @detectDelim
