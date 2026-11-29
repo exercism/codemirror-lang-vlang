@@ -99,6 +99,11 @@ This starts a [Vite](https://vite.dev/) dev server (usually at http://localhost:
 The `#editor` element gets populated with some sample V code, highlighted by the grammar in `src/syntax.grammar`.
 Any changes to the grammar will auto-refresh the dev server's rendered contents.
 
+## Building
+
+Run `bun run prepare` to build the package into `dist`.
+`bun install` also runs it.
+
 ## Testing
 
 Run `bun run test`. It builds the package and then runs the tests, because the tests use the built parser.
@@ -116,4 +121,6 @@ bun scripts/vlib-members.ts /tmp/v
 
 ## Publishing
 
-Run `bun publish` to publish the plugin to NPM.
+To publish a new version, set `version` in `package.json` and commit it.
+Then push a tag of the same version with a `v` in front, such as `v1.0.1`.
+The publish workflow builds and tests the package, then publishes it to npm.
