@@ -35,8 +35,8 @@ new EditorView({
 `vlang()` returns the language with its three completion sources:
 
 - Keywords, built-in functions and types, and snippets for common constructs (functions, methods, structs, enums, `if`, `for`, `match` and `or` blocks).
-- Functions, constants and types after `arrays.`, `strings.`, `math.` and `os.`, including through an import alias such as `import strings as s`. After the name of an enum or type declared in the file, it offers the enum's values and the type's static methods.
-- Names declared in the file: functions, types, constants, imports, parameters, local variables, loop variables, `if` guards and lambda parameters. A name is offered only where it is in scope.
+- Functions, constants and types after `arrays.`, `strings.`, `math.` and `os.`, including through an import alias such as `import strings as s`. After the name of an enum or type declared in the file, this source offers the enum's values and the type's static methods.
+- Names declared in the file: functions, types, constants, imports, parameters, local variables, loop variables, `if` guards and lambda parameters. Each name is offered inside its scope.
 
 Completion stays quiet inside strings and comments, and works again inside `${...}` interpolations.
 
@@ -61,7 +61,7 @@ The grammar uses this to tell a struct literal such as `Point{x: 1}` from a bloc
 
 ## Structure
 
-The repo's source files are defined in [TypeScript](https://www.typescriptlang.org/).
+The repo's source files are written in [TypeScript](https://www.typescriptlang.org/).
 
 The repo is structured as follows:
 
@@ -95,7 +95,7 @@ Run `bun install` to install all dependencies.
 ## Developing
 
 To help with development, run `bun run dev`.
-This will start a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders the `index.html` file.
+This starts a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders the `index.html` file.
 The `#editor` element gets populated with some sample V code, highlighted by the grammar in `src/syntax.grammar`.
 Any changes to the grammar will auto-refresh the dev server's rendered contents.
 
