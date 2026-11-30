@@ -3,7 +3,6 @@ import {
   CompletionContext,
   CompletionResult,
   CompletionSource,
-  completeFromList,
   snippetCompletion,
 } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
@@ -11,6 +10,8 @@ import { Text } from "@codemirror/state";
 import { IterMode, NodeWeakMap, SyntaxNode } from "@lezer/common";
 import { builtinFunctions, builtinTypes, keywords } from "./builtins";
 import { moduleMembers } from "./vlib-members";
+import { completeWords } from "./complete-words";
+import { onlyAtCursor } from "./typed-word";
 
 export const snippets: readonly Completion[] = [
   snippetCompletion("fn ${name}(${params}) ${type} {\n\t${}\n}", {
@@ -158,7 +159,7 @@ const fixedOptions: Completion[] = [
   { label: "it", type: "variable", detail: "the current element in filter, map, any and all" },
 ];
 
-export const keywordCompletionSource: CompletionSource = guarded(completeFromList(fixedOptions));
+export const keywordCompletionSource: CompletionSource = guarded(completeWords(fixedOptions));
 
 // These nodes open a new scope. A name declared inside one is offered only
 // while the cursor is inside it.
@@ -266,7 +267,7 @@ export const localCompletionSource: CompletionSource = (context) => {
     if (scopeNodes.has(node.name)) options = options.concat(scopeNames(context.state.doc, node));
   }
   const seen = new Set<string>();
-  options = options.filter((o) => !seen.has(o.label) && seen.add(o.label));
+  options = options.filter((o) => !onlyAtCursor(context, o.label) && !seen.has(o.label) && seen.add(o.label));
   return { options, from, validFor: identifierPattern };
 };
 
@@ -309,7 +310,8 @@ export const memberCompletionSource: CompletionSource = (context): CompletionRes
     };
   }
   if (/^[A-Z]/.test(owner)) {
-    const options = typeMembers(context.state.doc, tree.topNode, owner);
+    const found = typeMembers(context.state.doc, tree.topNode, owner);
+    const options = found.filter((o) => !onlyAtCursor(context, o.label));
     if (options.length) return { from, options, validFor: /^\w*$/ };
   }
   return null;
